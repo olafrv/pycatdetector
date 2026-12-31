@@ -1,3 +1,10 @@
+# 1.3.1
+
+* Bug: Fixed the detector using a full CPU core while waiting for frames
+  * `Detector.run()` only slept after analyzing a frame, so it looped without
+    pause whenever the queue was empty
+* Docker: limit PyTorch to 2 threads (`OMP_NUM_THREADS=2`)
+
 # 1.3.0
 
 * Docker: the container runs as non-root

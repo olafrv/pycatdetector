@@ -219,6 +219,9 @@ class Detector(threading.Thread):
 
                 # Better sleep than not answering termination signals
                 sleep(self.sleep_time)
+            else:
+                # Empty queue: wait instead of spinning a full CPU core
+                sleep(self.SLEEP_TIME_MIN)
 
         if encoder:
             self.logger.info("Closing video at: " + self.video_path)
