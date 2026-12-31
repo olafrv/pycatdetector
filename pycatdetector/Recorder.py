@@ -119,12 +119,12 @@ class Recorder(threading.Thread):
 
                 while not self.must_stop:
                     try:
-                        ret, frame = cap.read()  # return numpy.array
+                        read_ok, frame = cap.read()  # frame is a numpy.array
                         reads += 1
                         total_reads += 1
 
                         # Check if read was successful
-                        if not ret:
+                        if not read_ok:
                             self.logger.warning("Failed to read frame from stream")
                             failed_reads += 1
                             if failed_reads >= self.MAX_FAILED_READS:
