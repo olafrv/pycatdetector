@@ -4,7 +4,7 @@ import logging
 import sys
 import pytest
 import requests
-from pycatdetector.channels import DiscordWebhook, HaGoogleSpeak
+from pycatdetector.channels import BlinkstickSquare, DiscordWebhook, HaGoogleSpeak
 
 # The package exports the classes under the same names as their modules
 ha_module = sys.modules[HaGoogleSpeak.__module__]
@@ -92,3 +92,8 @@ def test_discord_never_logs_the_url(monkeypatch, caplog, fails):
     assert channel.notify(content) is not fails
     assert all(timeouts) and timeouts
     assert "secret-token" not in caplog.text
+
+
+def test_blinkstick_timeout_comes_from_the_config():
+    assert BlinkstickSquare({"timeout": 5}).timeout == 5
+    assert BlinkstickSquare({}).timeout == BlinkstickSquare.DEFAULT_TIMEOUT_SECONDS
