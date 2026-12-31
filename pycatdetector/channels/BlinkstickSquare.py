@@ -20,7 +20,7 @@ class BlinkstickSquare(AbstractChannel):
         self.url = config.get("url")
         self.querystring = config.get("querystring")
         self.authorization = config.get("authorization")
-        self.timeout = config.get("timeout")
+        self.timeout = config.get("timeout", 30)
         self.logger = logging.getLogger(__name__)
 
     def get_name(self) -> str:

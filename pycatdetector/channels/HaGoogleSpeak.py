@@ -1,6 +1,6 @@
 import logging
 from time import sleep
-from requests import post, get
+from requests import post, get, RequestException
 from typing import Optional, Dict, Any
 from .AbstractChannel import AbstractChannel  # Import the abstract base class
 
@@ -31,7 +31,8 @@ class HaGoogleSpeak(AbstractChannel):  # Inherit from AbstractChannel
 
     """
 
-    DEFAULT_VOLUME_LEVEL = 0.5
+    DEFAULT_VOLUME_LEVEL = 0.5  # restored if the speaker doesn't tell its volume
+    HTTP_TIMEOUT_SECONDS = 15  # a hung request would block the other channels
 
     def __init__(self, config: Dict[str, Any]):
         self.config = config
@@ -59,10 +60,12 @@ class HaGoogleSpeak(AbstractChannel):  # Inherit from AbstractChannel
         if method == "post":
             self.logger.info("POST: %s" % url)
             self.logger.debug("DATA: %s" % repr(data))
-            response = post(url, headers=headers, json=data)
+            response = post(
+                url, headers=headers, json=data, timeout=self.HTTP_TIMEOUT_SECONDS
+            )
         elif method == "get":
             self.logger.info("GET: %s" % url)
-            response = get(url, headers=headers)
+            response = get(url, headers=headers, timeout=self.HTTP_TIMEOUT_SECONDS)
         else:
             raise ValueError("Invalid HTTP method '%s'" % method)
 
@@ -76,10 +79,10 @@ class HaGoogleSpeak(AbstractChannel):  # Inherit from AbstractChannel
             self.logger.error("Failed to get volume level: " + response.text)
             return self.DEFAULT_VOLUME_LEVEL  # Return default volume level
         else:
-            if response.json()["state"] == "on":
-                return response.json()["attributes"]["volume_level"]
-            else:
-                return self.DEFAULT_VOLUME_LEVEL
+            # Known in any state but "off" (e.g. "idle" or "playing")
+            return response.json()["attributes"].get(
+                "volume_level", self.DEFAULT_VOLUME_LEVEL
+            )
 
     def _set_volume(self, volume_level) -> bool:
         url = self.config["url"] + "/api/services/media_player/volume_set"
@@ -126,18 +129,29 @@ class HaGoogleSpeak(AbstractChannel):  # Inherit from AbstractChannel
         """
         Send a notification by setting the volume and speaking a text message.
         """
-        current_volume = self._get_volume()  # Save the current volume
-        self._set_volume(self.volume_level)  # Set the volume to desired level
-
         if isinstance(custom_content, dict) and "message" in custom_content:
             message = custom_content["message"]
         else:
             message = self.message  # the default message
 
-        notified = self._speak(message)
+        try:
+            current_volume = self._get_volume()  # Save the current volume
+        except RequestException as e:
+            self.logger.error("Home Assistant not reachable: %s" % type(e).__name__)
+            return False
 
-        if current_volume is not None:
-            sleep(self._calculate_speech_time(message) * 1.1)  # +10% delay
+        notified = False
+        try:
+            self._set_volume(self.volume_level)  # Set the volume to desired level
+            notified = self._speak(message)
+            if notified:
+                sleep(self._calculate_speech_time(message) * 1.1)  # +10% delay
+        except RequestException as e:
+            self.logger.error("Failed to speak: %s" % type(e).__name__)
+
+        try:
             self._set_volume(current_volume)  # Restore the volume
+        except RequestException as e:
+            self.logger.error("Failed to restore the volume: %s" % type(e).__name__)
 
         return notified

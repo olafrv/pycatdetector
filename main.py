@@ -151,6 +151,9 @@ def enable_logging(config: Config):
     )
     logging.Formatter.default_msec_format = "%s.%03d"
 
+    # At debug level urllib3 logs request paths, which hold the webhook's secret
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
+
     # https://pypi.org/project/colorlog/
     if config.get_bool("log_tty"):
         colorHandler = colorlog.StreamHandler()

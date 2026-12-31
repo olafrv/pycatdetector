@@ -16,6 +16,8 @@ class DiscordWebhook(AbstractChannel):
         logger (logging.Logger): A logger object for logging messages.
     """
 
+    HTTP_TIMEOUT_SECONDS = 15  # a hung request would block the other channels
+
     def __init__(self, config: Dict[str, Any]):
         """
         Initializes a DiscordWebhook object.
@@ -47,7 +49,9 @@ class DiscordWebhook(AbstractChannel):
 
         content = str(datetime.now()) + " - " + content
 
-        webhook = discord_webhook(url=self.url, content=content)
+        webhook = discord_webhook(
+            url=self.url, content=content, timeout=self.HTTP_TIMEOUT_SECONDS
+        )
 
         if (
             custom_content
@@ -60,20 +64,18 @@ class DiscordWebhook(AbstractChannel):
 
             webhook.add_file(file=image_data, filename=image_name)
 
-            self.logger.info(
-                "Request: URL:"
-                + self.url
-                + ", Message: "
-                + content
-                + ", Image: "
-                + image_name
-            )
+            # Never log the URL: whoever has it can post to the channel
+            self.logger.info("Request: Message: " + content + ", Image: " + image_name)
         else:
-            self.logger.info(
-                "Request: URL:" + self.url + ", Message: " + content + ", Image: None"
-            )
+            self.logger.info("Request: Message: " + content + ", Image: None")
 
-        response = webhook.execute()
+        try:
+            response = webhook.execute()
+        except Exception as e:
+            # Only the type, because the error text can include the URL
+            self.logger.error("Failed to send: %s" % type(e).__name__)
+            return False
+
         self.logger.info("Response: " + repr(response))
 
         return response.ok
