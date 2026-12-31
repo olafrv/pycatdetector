@@ -3,6 +3,8 @@
 * Bug: Fixed the detector using a full CPU core while waiting for frames
   * `Detector.run()` only slept after analyzing a frame, so it looped without
     pause whenever the queue was empty
+  * The adaptive sleep is replaced by two constants:
+    `EMPTY_QUEUE_SLEEP_SECONDS` and `POST_ANALYSIS_SLEEP_SECONDS`
 * Docker: limit PyTorch to 2 threads (`OMP_NUM_THREADS=2`)
 
 # 1.3.0

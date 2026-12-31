@@ -28,5 +28,5 @@ def test_detector_sleeps_while_queue_is_empty():
     detector.join(timeout=5)
 
     assert not detector.is_alive()
-    # One poll per SLEEP_TIME_MIN (0.05s) is about 10; a busy loop does thousands
+    # One poll per EMPTY_QUEUE_SLEEP_SECONDS (0.05s) is about 10; a busy loop does thousands
     assert 1 <= images.polls <= 20

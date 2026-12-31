@@ -25,7 +25,10 @@ class Detector(threading.Thread):
         encoder_folder (str): The folder path for encoding videos.
     """
 
-    SLEEP_TIME_MIN = 0.05  # seconds, avoid CPU overload
+    # Seconds to wait before checking again when no frame is queued
+    EMPTY_QUEUE_SLEEP_SECONDS = 0.05
+    # Seconds to rest after analyzing a frame, so a backlog can't hog the CPU
+    POST_ANALYSIS_SLEEP_SECONDS = 0.05
 
     def __init__(
         self,
@@ -46,7 +49,6 @@ class Detector(threading.Thread):
         self.detections = SimpleQueue()
         self.encoder_folder = encoder_folder
         self.video_path = ""
-        self.sleep_time = 10  # seconds, start with worst case
         self.must_stop = False
 
     def disable_screener(self):
@@ -134,94 +136,74 @@ class Detector(threading.Thread):
             encoder = Encoder(self.video_path)
 
         while not self.must_stop:
-            if not self.images.empty():
-                image_raw: ndarray = self.images.get(False)
+            if self.images.empty():
+                sleep(self.EMPTY_QUEUE_SLEEP_SECONDS)
+                continue
 
-                try:
-                    analyze_begin = datetime.now()
-                    result = self.net.analyze(image_raw)
-                    analyze_end = datetime.now()
-                except:  # noqa -- flake8 skip
-                    self.logger.error(traceback.format_exc())
+            image_raw: ndarray = self.images.get(False)
+
+            try:
+                analyze_begin = datetime.now()
+                result = self.net.analyze(image_raw)
+                analyze_end = datetime.now()
+            except:  # noqa -- flake8 skip
+                self.logger.error(traceback.format_exc())
+                continue
+
+            analyze_duration = analyze_end - analyze_begin
+            analyze_duration = analyze_duration.total_seconds()
+            images_queued = self.images.qsize()
+            self.logger.debug(
+                "Analisis: %.3fs, Shape: %s, Queue: %i"
+                % (analyze_duration, str(image_raw.shape), images_queued)
+            )
+
+            all_scored_labels = self.net.get_scored_labels(result=result)
+
+            min_scored_labels = self.net.get_scored_labels(
+                result=result, min_score=self.notify_min_score
+            )
+
+            self.logger.debug("Scores: %s" % repr(all_scored_labels))
+            self.logger.debug(
+                "Scores >%.2f): %s" % (self.notify_min_score, repr(min_scored_labels))
+            )
+
+            image_boxed: Optional[Image.Image] = None
+            if self.screener_enabled or encoder:
+                image_boxed = self.net.plot(result)
+                if self.screener_enabled:
+                    self.images_boxed.put(image_boxed)
+
+            # detection: dict
+            # 'image': The original image data (e.g., numpy array).
+            # 'label': The detected object's class label (e.g., "cat").
+            # 'score': The confidence score for the detection (e.g., 0.92).
+            # 'box': The bounding box coordinates (e.g., [x1, y1, x2, y2]).
+            # 'timestamp': The time (e.g., "2023-10-01T12:00:00Z").
+
+            for detection in min_scored_labels:
+
+                if detection["label"] not in self.labels:
+                    self.logger.debug("Ignored: " + repr(detection))
                     continue
 
-                analyze_duration = analyze_end - analyze_begin
-                analyze_duration = analyze_duration.total_seconds()
-                if analyze_duration < self.SLEEP_TIME_MIN:
-                    # Avoid CPU overload on next cycle
-                    self.sleep_time = self.SLEEP_TIME_MIN
-                else:
-                    if analyze_duration > self.sleep_time:
-                        # Keep worst case for one more cycle
-                        self.sleep_time = analyze_duration
-                    else:
-                        # Reduce based on average on next sleep
-                        self.sleep_time = (analyze_duration + self.sleep_time) / 2
+                detection["image"] = image_boxed
+                detection["timestamp"] = str(datetime.now().astimezone().isoformat())
 
-                images_queued = self.images.qsize()
-                self.logger.debug(
-                    "Analisis: %.3fs, Shape: %s, Queue: %i"
-                    % (analyze_duration, str(image_raw.shape), images_queued)
+                self.detections.put(detection)
+
+                self.logger.info(
+                    "Match: "
+                    + repr({"label": detection["label"], "score": detection["score"]})
                 )
 
-                all_scored_labels = self.net.get_scored_labels(result=result)
+                if encoder and image_boxed is not None:
+                    self.logger.debug("Adding +1 frame to: %s", self.video_path)
+                    encoder.add_image(image_boxed)
 
-                min_scored_labels = self.net.get_scored_labels(
-                    result=result, min_score=self.notify_min_score
-                )
-
-                self.logger.debug("Scores: %s" % repr(all_scored_labels))
-                self.logger.debug(
-                    "Scores >%.2f): %s"
-                    % (self.notify_min_score, repr(min_scored_labels))
-                )
-
-                image_boxed: Optional[Image.Image] = None
-                if self.screener_enabled or encoder:
-                    image_boxed = self.net.plot(result)
-                    if self.screener_enabled:
-                        self.images_boxed.put(image_boxed)
-
-                # detection: dict
-                # 'image': The original image data (e.g., numpy array).
-                # 'label': The detected object's class label (e.g., "cat").
-                # 'score': The confidence score for the detection (e.g., 0.92).
-                # 'box': The bounding box coordinates (e.g., [x1, y1, x2, y2]).
-                # 'timestamp': The time (e.g., "2023-10-01T12:00:00Z").
-
-                for detection in min_scored_labels:
-
-                    if detection["label"] not in self.labels:
-                        self.logger.debug("Ignored: " + repr(detection))
-                        continue
-
-                    detection["image"] = image_boxed
-                    detection["timestamp"] = str(
-                        datetime.now().astimezone().isoformat()
-                    )
-
-                    self.detections.put(detection)
-
-                    self.logger.info(
-                        "Match: "
-                        + repr(
-                            {"label": detection["label"], "score": detection["score"]}
-                        )
-                    )
-
-                    if encoder and image_boxed is not None:
-                        self.logger.debug("Adding +1 frame to: %s", self.video_path)
-                        encoder.add_image(image_boxed)
-
-                self.logger.debug(
-                    "Sleeping %.3fs due to empty queue..." % self.sleep_time
-                )
-
-                # Better sleep than not answering termination signals
-                sleep(self.sleep_time)
-            else:
-                # Empty queue: wait instead of spinning a full CPU core
-                sleep(self.SLEEP_TIME_MIN)
+            # Better sleep than not answering termination signals
+            sleep(self.POST_ANALYSIS_SLEEP_SECONDS)
 
         if encoder:
             self.logger.info("Closing video at: " + self.video_path)
