@@ -8,7 +8,8 @@
   `on`; now the previous volume is restored
 * Bug: red and blue were swapped in the notification pictures and the screener
   (detection and videos are unchanged)
-* Security: the Discord webhook URL, which is a secret, is no longer logged.
+* Security: the Discord webhook URL, which is a secret, is no longer logged,
+  except with `log_level: debug`, where urllib3 logs every request.
   Remove it from old logs, or replace the webhook if others can read them
 
 # 1.3.3
