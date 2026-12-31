@@ -208,8 +208,9 @@ class Notifier(threading.Thread):
         """
         now = datetime.now()
         channel_id = str(id(channel))
-        if now < self.next_notification.get(channel_id, now):
-            return False
+        next_allowed = self.next_notification.get(channel_id)
+        if next_allowed is not None and now < next_allowed:
+            return False  # too soon after the previous one
 
         notified = False
         try:
