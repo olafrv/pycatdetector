@@ -30,8 +30,10 @@ cache it.
 ## Local Dev Setup
 
 `install.base` is a **read-only prerequisite check**, not an installer — it
-verifies python3/venv/pip/tkinter/gcc/ffmpeg/jq are present and fails with
+verifies python3/venv/pip/gcc/ffmpeg/jq are present and fails with
 an install command if not, rather than silently running `sudo apt install`.
+`python3-tk` is not checked: only the GUI window (`headless: false`) needs it,
+and the tests run headless (the GUI has no tests yet).
 `test`, `run`, `check-config`, `coverage*`, and `package.outdated` all
 depend on `install.venv`/`install.dev`, so they build the venv automatically
 on first use.

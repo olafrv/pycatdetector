@@ -27,8 +27,6 @@ install: install.venv
 
 # customize!
 install.dev: install.venv
-	@ command -v patchelf >/dev/null || (echo "Missing patchelf. Install manually: sudo apt install patchelf" && exit 1)
-	@ command -v ccache >/dev/null || (echo "Missing ccache. Install manually: sudo apt install ccache" && exit 1)
 	@ . venv/bin/activate \
 		&& pip3 install -Ur requirements-dev.txt
 
@@ -47,7 +45,6 @@ install.base:
 	@ command -v python3 >/dev/null || (echo "Missing python3. Install manually: sudo apt install python3" && exit 1)
 	@ python3 -m venv --help >/dev/null 2>&1 || (echo "Missing python3-venv. Install manually: sudo apt install python3.12-venv" && exit 1)
 	@ python3 -c "import ensurepip" 2>/dev/null || (echo "Missing python3-pip/ensurepip. Install manually: sudo apt install python3-pip" && exit 1)
-	@ python3 -c "import tkinter" 2>/dev/null || (echo "Missing python3-tk. Install manually: sudo apt install python3-tk" && exit 1)
 	@ command -v gcc >/dev/null || (echo "Missing build-essential/gcc. Install manually: sudo apt install build-essential gcc" && exit 1)
 	@ command -v ffmpeg >/dev/null || (echo "Missing ffmpeg. Install manually: sudo apt install ffmpeg" && exit 1)
 	@ command -v jq >/dev/null || (echo "Missing jq. Install manually: sudo apt install jq" && exit 1)
@@ -64,22 +61,12 @@ uninstall.venv:
 
 # customize!
 clean:
-	@ rm -rf build logs
+	@ rm -rf logs
 
 # customize!
 check-config: install.venv
 	@ . venv/bin/activate \
 		&& python3 main.py --check-config | jq
-
-build: install.dev
-	# https://nuitka.net/doc/user-manual.html
-	# https://nuitka.net/info/debian-dist-packages.html (Work in ubuntu!)
-	# python3 -m nuitka --standalone --onefile --enable-plugin=numpy -o ${NAME}.bin main.py
-	@ . venv/bin/activate \
-		&& python3 -m nuitka --include-package=${NAME} --output-dir=./build \
-			--show-progress --report=./build/main.xml -j6 \
-			main.py
-	@ chmod +x build/main.bin
 
 package.outdated: install.dev
 	@ . venv/bin/activate \
@@ -94,13 +81,11 @@ run: install.venv
 		&& . venv/bin/activate \
 		&& python3 main.py
 
-run.bin:
-	@ ./build/main.bin
-
 test: install.dev
 	# https://docs.pytest.org/
+	# Headless: MPLBACKEND=Agg keeps matplotlib from needing a display or Tk.
 	@ . venv/bin/activate \
-		&& pytest -s --disable-warnings ${NAME}/tests/
+		&& MPLBACKEND=Agg pytest -s --disable-warnings ${NAME}/tests/
 
 # customize!
 coverage: install.dev
@@ -115,7 +100,7 @@ coverage: install.dev
 # customize!
 coverage.test: install.dev
 	@ . venv/bin/activate \
-		&& coverage run -m pytest -s --disable-warnings ${NAME}/tests/ \
+		&& MPLBACKEND=Agg coverage run -m pytest -s --disable-warnings ${NAME}/tests/ \
 		&& coverage report --show-missing ${NAME}/*.py ${NAME}/channels/*.py
 
 profile: install.dev
