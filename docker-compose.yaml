@@ -9,6 +9,9 @@ services:
       # Also set in the Dockerfile; kept here so images built before the
       # non-root change find the models at the new mount path too.
       - TORCH_HOME=/opt/pycatdetector/models
+      # PyTorch uses one thread per core by default, which costs more CPU than
+      # it saves in time for a single small frame per second.
+      - OMP_NUM_THREADS=2
       # Used for debugging OpenCV issues with versions upgrade
       # Uncomment the following lines to enable detailed OpenCV logging
       # Modify also the Recorder.py to pick up OpenCV debugging options
@@ -34,7 +37,7 @@ services:
     deploy:
         resources:
             limits:
-              memory: 1024M
+              memory: 1536M
             reservations:
               memory: 512M
 

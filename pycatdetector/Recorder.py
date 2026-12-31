@@ -2,7 +2,7 @@ import cv2
 import threading
 import logging
 from time import sleep
-from queue import SimpleQueue
+from queue import Empty, Queue
 from urllib.parse import urlparse
 
 
@@ -11,13 +11,16 @@ class Recorder(threading.Thread):
     RECONNECT_DELAY = 10  # seconds
     CORRUPTED_DELAY = 1
     CORRUPTED_MAX_FRAMES = 60  # max corrupted frames (1 frame <=> 1 sec)
+    # About one minute of frames waiting for analysis (each 720p frame is ~2.8 MB);
+    # when full, the oldest is dropped. Mind the memory limit in docker-compose.yaml.
+    MAX_QUEUED_FRAMES = 60
     must_stop = False
 
     def __init__(self, rtspUrl):
         threading.Thread.__init__(self)
         self.rtspUrl = rtspUrl
         self.logger = logging.getLogger(__name__)
-        self.images = SimpleQueue()
+        self.images = Queue(maxsize=self.MAX_QUEUED_FRAMES)
 
     def get_images(self):
         return self.images
@@ -33,6 +36,16 @@ class Recorder(threading.Thread):
             self.must_stop = True
         else:
             self.logger.info("Already stopped.")
+
+    def _enqueue(self, frame):
+        # Only this thread adds frames, so put() can't block after making room
+        if self.images.full():
+            try:
+                self.images.get_nowait()
+                self.logger.warning("Frame queue full, dropped the oldest frame.")
+            except Empty:
+                pass  # the detector has just emptied it
+        self.images.put(frame)
 
     def _mask_url(self, url) -> str:
         parsed = urlparse(url)
@@ -153,7 +166,7 @@ class Recorder(threading.Thread):
 
                             reads = 0
                             total_writes += 1
-                            self.images.put(frame)
+                            self._enqueue(frame)
                             self.logger.debug(
                                 "Bad: %i/%i, R: %i, W: %i, Q: %i"
                                 % (

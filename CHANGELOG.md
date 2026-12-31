@@ -1,3 +1,16 @@
+# 1.3.1
+
+* Bug: Fixed the detector using a full CPU core while waiting for frames
+  * `Detector.run()` only slept after analyzing a frame, so it looped without
+    pause whenever the queue was empty
+  * The adaptive sleep is replaced by two constants:
+    `EMPTY_QUEUE_SLEEP_SECONDS` and `POST_ANALYSIS_SLEEP_SECONDS`
+* The queue of frames waiting for analysis is limited to 60 (about a minute);
+  when full, the oldest frame is dropped and a warning is logged. It had no
+  limit, so a slow CPU could run the container out of memory
+* Docker: limit PyTorch to 2 threads (`OMP_NUM_THREADS=2`)
+* Docker: memory limit raised from 1024M to 1536M
+
 # 1.3.0
 
 * Docker: the container runs as non-root
