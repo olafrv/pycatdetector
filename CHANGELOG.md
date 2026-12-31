@@ -1,4 +1,4 @@
-# Unreleased
+# 1.3.2
 
 * Removed the Nuitka binary build (`make build`, `make run.bin`): the package
   has too many libraries for a standalone binary to be useful
