@@ -9,6 +9,11 @@ from urllib.parse import urlparse
 class Recorder(threading.Thread):
 
     RECONNECT_DELAY = 10  # seconds
+    OPEN_TIMEOUT_MSEC = 15000
+    READ_TIMEOUT_MSEC = 5000
+    # Failed reads in a row before reconnecting. When the stream stops, each one
+    # takes at least READ_TIMEOUT_MSEC (measured: about 25 seconds in total).
+    MAX_FAILED_READS = 3
     CORRUPTED_DELAY = 1
     CORRUPTED_MAX_FRAMES = 60  # max corrupted frames (1 frame <=> 1 sec)
     # About one minute of frames waiting for analysis (each 720p frame is ~2.8 MB);
@@ -71,12 +76,20 @@ class Recorder(threading.Thread):
         while not self.must_stop:
             conn_error = False
 
-            cap = cv2.VideoCapture(self.rtspUrl, cv2.CAP_FFMPEG)
+            # The timeouts only work if given here: once the stream is open,
+            # cap.set() ignores them and the 30 second default applies
+            cap = cv2.VideoCapture(
+                self.rtspUrl,
+                cv2.CAP_FFMPEG,
+                [
+                    cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+                    self.OPEN_TIMEOUT_MSEC,
+                    cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+                    self.READ_TIMEOUT_MSEC,
+                ],
+            )
 
-            # Set buffer size and timeout properties to prevent stream timeout
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # Reduce buffer to avoid lag
-            cap.set(cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 15000)  # 15 second open timeout
-            cap.set(cv2.CAP_PROP_READ_TIMEOUT_MSEC, 5000)  # 5 second read timeout
 
             # Additional RTSP optimizations
             cap.set(cv2.CAP_PROP_FPS, 30)  # Try to set target FPS
@@ -99,27 +112,29 @@ class Recorder(threading.Thread):
                 total_reads = 0
                 total_writes = 0
                 corrupted_count = 0
+                failed_reads = 0
                 frames_to_skip = fps - 1
 
                 self.logger.info("Connected. FPS: %i, SKIP: %i" % (fps, frames_to_skip))
 
                 while not self.must_stop:
                     try:
-                        ret, frame = cap.read()  # return numpy.array
+                        read_ok, frame = cap.read()  # frame is a numpy.array
                         reads += 1
                         total_reads += 1
 
                         # Check if read was successful
-                        if not ret:
+                        if not read_ok:
                             self.logger.warning("Failed to read frame from stream")
-                            corrupted_count += 1
-                            if corrupted_count > self.CORRUPTED_MAX_FRAMES:
+                            failed_reads += 1
+                            if failed_reads >= self.MAX_FAILED_READS:
                                 self.logger.error(
                                     "Too many failed reads, reconnecting..."
                                 )
                                 break
                             continue
 
+                        failed_reads = 0
                         corrupted = frame is None or len(frame.shape) != 3
                     except Exception as e:
                         self.logger.error("Error reading frame: %s" % (e))
