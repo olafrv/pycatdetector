@@ -1,3 +1,12 @@
+# 1.3.3
+
+* Bug: Fixed the detector staying blind for about 30 minutes when the camera
+  stream stopped
+  * The 5 second read timeout was set after opening the stream, where it has no
+    effect, so each failed read took 30 seconds
+  * It now reconnects after 3 failed reads in a row (`MAX_FAILED_READS`)
+    instead of 60; in a test, frames came back after about 25 seconds
+
 # 1.3.2
 
 * Removed the Nuitka binary build (`make build`, `make run.bin`): the package
