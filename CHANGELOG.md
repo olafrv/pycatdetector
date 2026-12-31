@@ -1,3 +1,17 @@
+# 1.3.4
+
+* Bug: a failed notification was logged as sent and silenced the channel for 2
+  minutes; now it is logged as failed and can be retried after 30 seconds
+* Bug: requests to Home Assistant and Discord had no timeout, so a hung one
+  blocked the notifications of all channels; now it is 15 seconds
+* Bug: the speaker volume was set to 50% after speaking, unless its state was
+  `on`; now the previous volume is restored
+* Bug: red and blue were swapped in the notification pictures and the screener
+  (detection and videos are unchanged)
+* Security: the Discord webhook URL, which is a secret, is no longer logged,
+  except with `log_level: debug`, where urllib3 logs every request.
+  Remove it from old logs, or replace the webhook if others can read them
+
 # 1.3.3
 
 * Bug: Fixed the detector staying blind for about 30 minutes when the camera

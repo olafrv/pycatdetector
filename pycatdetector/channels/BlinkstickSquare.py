@@ -10,6 +10,10 @@ class BlinkstickSquare(AbstractChannel):
     to control a BlinkStick Square device via a web API.
     """
 
+    # Used if "timeout" is not in the config. The server only answers when the
+    # blinking ends, so it must be longer than that (delay x repeats, both ways).
+    DEFAULT_TIMEOUT_SECONDS = 30
+
     def __init__(self, config: Dict[str, Any]):
         """
         Initialize the BlinkstickSquare channel.
@@ -20,7 +24,7 @@ class BlinkstickSquare(AbstractChannel):
         self.url = config.get("url")
         self.querystring = config.get("querystring")
         self.authorization = config.get("authorization")
-        self.timeout = config.get("timeout")
+        self.timeout = config.get("timeout", self.DEFAULT_TIMEOUT_SECONDS)
         self.logger = logging.getLogger(__name__)
 
     def get_name(self) -> str:

@@ -3,7 +3,7 @@ import threading
 import traceback
 import io
 from time import sleep
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 from pycatdetector.channels.AbstractChannel import AbstractChannel
 from PIL import Image
@@ -20,10 +20,11 @@ class Notifier(threading.Thread):
         queue_sleep: The sleep time in seconds for empty queue polling.
         channels: A dictionary mapping labels to channel objects.
         logger: The logger object.
-        notifications: A dictionary mapping channel IDs
-                       to their last notification time.
+        next_notification: A dictionary mapping channel IDs
+                           to the time of their next allowed notification.
         detections: The detections queue.
         NOTIFY_DELAY: The delay in seconds for same object detection.
+        RETRY_DELAY: The delay in seconds after a failed notification.
         notify_window_start: The start time of the notification
                              window in HH:MM 24h format.
         notify_window_end: The end time of the notification
@@ -31,6 +32,7 @@ class Notifier(threading.Thread):
     """
 
     NOTIFY_DELAY = 2 * 60  # seconds, less noise for same object detection
+    RETRY_DELAY = 30  # seconds
 
     def __init__(self, detections):
         """
@@ -45,7 +47,7 @@ class Notifier(threading.Thread):
         self.must_stop = False
         self.queue_sleep = 1  # seconds, less queue polling, honor exit signals
         self.channels = {}  # indexed per object label (from the detected object)
-        self.notifications = {}
+        self.next_notification = {}
         self.detections = detections
         self.notify_window = {}  # indexed per channel (class name snake cased)
 
@@ -201,18 +203,17 @@ class Notifier(threading.Thread):
             image (numpy.ndarray): The image to be sent with the notification.
 
         Returns:
-            A boolean indicating whether the notification was sent.
+            True if the notification was sent. False if it failed, or if it
+            was skipped because the previous one was too recent.
         """
         now = datetime.now()
         channel_id = str(id(channel))
-        send = True
-        if channel_id in self.notifications:
-            last = self.notifications[channel_id]
-            delta_seconds = int((now - last).total_seconds())
-            if delta_seconds <= self.NOTIFY_DELAY:
-                send = False
-        if send:
+        next_allowed = self.next_notification.get(channel_id)
+        if next_allowed is not None and now < next_allowed:
+            return False  # too soon after the previous one
 
+        notified = False
+        try:
             if image is not None:
 
                 image_format = "JPEG"
@@ -227,10 +228,26 @@ class Notifier(threading.Thread):
                     + "."
                     + image_format.lower()
                 )
-                channel.notify({"image_data": image_data, "image_name": image_name})
+                notified = channel.notify(
+                    {"image_data": image_data, "image_name": image_name}
+                )
             else:
-                channel.notify()
+                notified = channel.notify()
+        except Exception:
+            self.logger.error(traceback.format_exc())
 
-            self.notifications[channel_id] = now
+        if notified:
+            self.next_notification[channel_id] = now + timedelta(
+                seconds=self.NOTIFY_DELAY
+            )
+        else:
+            self.logger.error(
+                "Notification failed on channel '%s', next try in %i seconds or later"
+                % (channel.get_name(), self.RETRY_DELAY)
+            )
+            # From now, because a failed attempt can take long
+            self.next_notification[channel_id] = datetime.now() + timedelta(
+                seconds=self.RETRY_DELAY
+            )
 
-        return send
+        return notified

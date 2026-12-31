@@ -90,6 +90,15 @@ class Detector(threading.Thread):
         """
         self.labels = labels
 
+    @staticmethod
+    def _bgr_to_rgb(image: Image.Image) -> Image.Image:
+        """
+        Swaps red and blue. Camera frames are BGR (OpenCV) and so is the boxed
+        image; the video encoder needs BGR, but people looking at it need RGB.
+        """
+        blue, green, red = image.split()
+        return Image.merge("RGB", (red, green, blue))
+
     def get_video_path(self) -> str:
         """
         Get the video path.
@@ -173,7 +182,7 @@ class Detector(threading.Thread):
             if self.screener_enabled or encoder:
                 image_boxed = self.net.plot(result)
                 if self.screener_enabled:
-                    self.images_boxed.put(image_boxed)
+                    self.images_boxed.put(self._bgr_to_rgb(image_boxed))
 
             # detection: dict
             # 'image': The original image data (e.g., numpy array).
@@ -188,7 +197,7 @@ class Detector(threading.Thread):
                     self.logger.debug("Ignored: " + repr(detection))
                     continue
 
-                detection["image"] = image_boxed
+                detection["image"] = image_boxed and self._bgr_to_rgb(image_boxed)
                 detection["timestamp"] = str(datetime.now().astimezone().isoformat())
 
                 self.detections.put(detection)
