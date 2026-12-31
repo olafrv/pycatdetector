@@ -143,7 +143,8 @@ make clean                # delete local disposable files
 # Profiling and Testing
 make profile              # run python3 profiling over main.py
 make profile.view         # check profiling results with snake
-make test                 # run ./pycatdetector/tests/*
+make test                 # run ./pycatdetector/tests/* (sends no notifications)
+make test.notify          # send REAL notifications to the enabled channels
 make test.coverage        # check call coverage during runtime
 make test.coverage.report # check test coverage after runtime
 # GitHub Release

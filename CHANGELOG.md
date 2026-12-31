@@ -7,6 +7,9 @@
   (`headless: false`) needs it
 * `make test` and `make coverage.test` run headless; testing the GUI is left
   as future work
+* `make test` no longer sends real notifications; use `make test.notify`
+* `make github.release` stops if the tag already exists (it used to replace
+  it) or if the checkout is not an up-to-date `main`
 
 # 1.3.1
 
