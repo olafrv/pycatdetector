@@ -1,9 +1,9 @@
-from queue import SimpleQueue
+from queue import Queue
 from time import sleep
 from pycatdetector.Detector import Detector
 
 
-class CountingQueue(SimpleQueue):
+class CountingQueue(Queue):
     """Empty queue that counts how often it is polled."""
 
     polls = 0

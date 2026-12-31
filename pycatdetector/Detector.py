@@ -4,7 +4,7 @@ import threading
 import traceback
 from typing import Optional
 from numpy import ndarray
-from queue import SimpleQueue
+from queue import Queue, SimpleQueue
 from time import sleep
 from datetime import datetime
 from PIL import Image
@@ -32,7 +32,7 @@ class Detector(threading.Thread):
 
     def __init__(
         self,
-        images: SimpleQueue,
+        images: Queue,
         screener_enabled: bool,
         net: AbstractNeuralNet,
         notify_min_score: float,
