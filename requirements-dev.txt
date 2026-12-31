@@ -1,8 +1,5 @@
 # make profile
 snakeviz==2.2.0
-# make bin
-Nuitka==2.7.12
-ordered-set==4.1.0
 # make test
 pytest==9.0.3
 coverage==7.9.2

@@ -2,7 +2,8 @@
 
 ## Release Process
 
-A release is just a git tag. `make github.release` chains: black format
+A release is just a git tag. `make github.release` chains: release check (on
+`main`, in sync with origin, tag `<VERSION>` not used yet) → black format
 check → git-clean check → docker build → full test suite → create and push the
 annotated tag `<VERSION>`. No GitHub Release is created and no Docker image is
 pushed to any registry (ghcr.io was dropped to stay within free-account package
@@ -30,11 +31,16 @@ cache it.
 ## Local Dev Setup
 
 `install.base` is a **read-only prerequisite check**, not an installer — it
-verifies python3/venv/pip/tkinter/gcc/ffmpeg/jq are present and fails with
+verifies python3/venv/pip/gcc/ffmpeg/jq are present and fails with
 an install command if not, rather than silently running `sudo apt install`.
+`python3-tk` is not checked: only the GUI window (`headless: false`) needs it,
+and the tests run headless (the GUI has no tests yet).
 `test`, `run`, `check-config`, `coverage*`, and `package.outdated` all
 depend on `install.venv`/`install.dev`, so they build the venv automatically
 on first use.
+
+`make test` sends no notifications. `make test.notify` sends REAL ones through
+every channel enabled in `config.yaml`.
 
 ## Docker
 

@@ -1,10 +1,16 @@
 import logging
+import os
+import pytest
 from pycatdetector.channels.HaGoogleSpeak import HaGoogleSpeak
 from pycatdetector.channels.DiscordWebhook import DiscordWebhook
 from pycatdetector.channels.BlinkstickSquare import BlinkstickSquare
 from pycatdetector.Config import Config
 
 
+@pytest.mark.skipif(
+    os.environ.get("TEST_NOTIFY") != "1",
+    reason="sends real notifications, run 'make test.notify'",
+)
 def test_main(caplog):
 
     caplog.set_level(logging.DEBUG)

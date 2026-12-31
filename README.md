@@ -107,6 +107,8 @@ mv config.example.yaml config.yaml # edit manually afterwards
 make install         # install end user requirements
 make check-config    # checks for YAML parsing errors
 make run             # with python3 interpreter
+# Only for the GUI window (headless: false in config.yaml)
+sudo apt install python3-tk
 ```
 
 ## Run (Docker)
@@ -137,14 +139,12 @@ make uninstall       # remove python requirements and disposable folders
 make metadata             # show release METADATA file content
 make install.dev          # install development requirements
 make package.outdated     # check outdated python packages
-# Binary build with Nuitka3
-make build                # build binary with nuitka3
 make clean                # delete local disposable files
-make run.bin              # run ./dist/main.bin dynamically linked binary
 # Profiling and Testing
 make profile              # run python3 profiling over main.py
 make profile.view         # check profiling results with snake
-make test                 # run ./pycatdetector/tests/*
+make test                 # run ./pycatdetector/tests/* (sends no notifications)
+make test.notify          # send REAL notifications to the enabled channels
 make test.coverage        # check call coverage during runtime
 make test.coverage.report # check test coverage after runtime
 # GitHub Release

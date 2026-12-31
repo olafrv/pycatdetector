@@ -1,3 +1,16 @@
+# 1.3.2
+
+* Removed the Nuitka binary build (`make build`, `make run.bin`): the package
+  has too many libraries for a standalone binary to be useful
+  * `patchelf` and `ccache` are no longer required by `make install.dev`
+* `python3-tk` is no longer required by the Makefile; only the GUI window
+  (`headless: false`) needs it
+* `make test` and `make coverage.test` run headless; testing the GUI is left
+  as future work
+* `make test` no longer sends real notifications; use `make test.notify`
+* `make github.release` stops if the tag already exists (it used to replace
+  it) or if the checkout is not an up-to-date `main`
+
 # 1.3.1
 
 * Bug: Fixed the detector using a full CPU core while waiting for frames
