@@ -3,6 +3,7 @@ import os
 import sys
 import signal
 import logging
+import logging.handlers
 import time
 import colorlog
 import json
@@ -19,6 +20,11 @@ detector: Detector | None = None
 notifier: Notifier | None = None
 screener: Screener | None = None
 logger: logging.Logger
+
+# Used if log_keep_days is not in config.yaml
+DEFAULT_LOG_KEEP_DAYS = 14
+# Used if videos_keep_days is not in config.yaml (0 = never delete videos)
+DEFAULT_VIDEOS_KEEP_DAYS = 0
 
 
 def main():
@@ -47,6 +53,9 @@ def main():
     notify_min_score = config.get_float("notify_min_score")
 
     videos_folder = config.get_str("videos_folder")
+    videos_keep_days = DEFAULT_VIDEOS_KEEP_DAYS
+    if config.has_key("videos_keep_days"):
+        videos_keep_days = config.get_int("videos_keep_days")
 
     detector = Detector(
         images=recorder.get_images(),
@@ -54,6 +63,7 @@ def main():
         net=net,
         notify_min_score=notify_min_score,
         encoder_folder=videos_folder,
+        videos_keep_days=videos_keep_days,
     )
 
     notifier = Notifier(detector.get_detections())
@@ -141,11 +151,24 @@ def enable_logging(config: Config):
     else:
         logFormat = "[%(asctime)s " + tz + "] %(levelname)s %(name)s - %(message)s"
 
+    log_keep_days = DEFAULT_LOG_KEEP_DAYS
+    if config.has_key("log_keep_days"):
+        log_keep_days = config.get_int("log_keep_days")
+
+    # Starts a new file at midnight and renames the old one to
+    # detector.log.YYYY-MM-DD. backupCount=0 keeps all files.
+    # https://docs.python.org/3/library/logging.handlers.html#timedrotatingfilehandler
+    fileHandler = logging.handlers.TimedRotatingFileHandler(
+        filename=os.path.join(config.get_str("log_dir"), "detector.log"),
+        when="midnight",
+        backupCount=log_keep_days,
+        encoding="utf-8",
+    )
+
     # https://docs.python.org/3/library/logging.html#logging.basicConfig
     logging.basicConfig(
         format=logFormat,
-        encoding="utf-8",
-        filename=os.path.join(config.get_str("log_dir"), "detector.log"),
+        handlers=[fileHandler],
         level=eval("logging." + config.get_str("log_level").upper()),
         force=True,
     )

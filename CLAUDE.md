@@ -53,6 +53,9 @@ every channel enabled in `config.yaml`.
 - `make docker.start` / `make docker.restart` — builds the image from the
   current checkout (`docker.build` tags `:<VERSION>` and `:latest`), then
   recreates the container. Nothing is pulled or pushed.
+- No cron job or nightly restart is needed: at midnight the app itself starts a
+  new log and a new video. Old ones are deleted after `log_keep_days` and
+  `videos_keep_days` (`config.yaml`).
 - The image installs the packages from `uv.lock` with Ubuntu 24.04's Python 3.12.
 - The container runs as uid/gid 1000 (`user:` in compose and `USER` in the
   Dockerfile) with all capabilities dropped; the mounted `config.yaml`,
