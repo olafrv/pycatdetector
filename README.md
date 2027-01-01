@@ -68,7 +68,7 @@ This Python package has been tested and designed for:
 
 * Software:
   * [Ubuntu Linux 24.04 LTS](https://releases.ubuntu.com/)
-  * [Python 3.12](https://docs.python.org/3/) and several [python libraries](https://github.com/olafrv/pycatdetector/blob/master/requirements.txt).
+  * [Python 3.12](https://docs.python.org/3/) and several [python libraries](pyproject.toml), both installed by [uv](https://docs.astral.sh/uv/).
   * PyCatDetector uses [PyTorch](https://pytorch.org/) with optionally [NVIDIA CUDA GPU](https://github.com/olafrv/nvidia-docker-wsl)
   * (Recommended) [Docker and/or Docker Compose](https://docs.docker.com/) for headless run (no graphical features).
   * (Optional) [HomeAssistant](https://www.home-assistant.io/) endpoint for Text-To-Speach (TTS) service.
@@ -96,7 +96,7 @@ https://pytorch.org/get-started/locally/#windows-verification
 
 ## Configuration
 ```shell
-sudo apt install make
+sudo apt install make ffmpeg jq
 git clone "https://github.com/olafrv/pycatdetector.git"
 cd pycatdetector
 mv config.example.yaml config.yaml # edit manually afterwards
@@ -104,11 +104,10 @@ mv config.example.yaml config.yaml # edit manually afterwards
 
 ## Run (Python)
 ```shell
-make install         # install end user requirements
+# Install uv first: https://docs.astral.sh/uv/getting-started/installation/
+# It installs Python 3.12 and the libraries in .venv on the first use
 make check-config    # checks for YAML parsing errors
 make run             # with python3 interpreter
-# Only for the GUI window (headless: false in config.yaml)
-sudo apt install python3-tk
 ```
 
 ## Run (Docker)
@@ -117,7 +116,7 @@ sudo apt install python3-tk
 # If you don't have it (latest docker official version)
 # https://github.com/docker/docker-install
 curl -fsSL https://get.docker.com -o get-docker.sh; sh get-docker.sh
-make docker.build    # build docker image with python requirements
+make docker.build    # build docker image with the versions in uv.lock
 make docker.run      # A) without compose, and removed after stopped
 make docker.start    # B.1) build image locally, run with compose in background
 make docker.stop     # B.2) stop the composed container service
@@ -129,7 +128,8 @@ make docker.clean    # delete local docker images to save space
 ## Uninstall
 
 ```shell
-make uninstall       # remove python requirements and disposable folders
+rm -rf .venv         # remove python and its libraries
+make clean           # delete the logs folder
 ```
 
 ## Advanced/Developement
@@ -137,8 +137,10 @@ make uninstall       # remove python requirements and disposable folders
 ```shell
 # Metadata and Requirements
 make metadata             # show release METADATA file content
-make install.dev          # install development requirements
-make package.outdated     # check outdated python packages
+uv sync                   # install or update .venv (also done by make)
+uv tree --outdated        # check outdated python packages
+uv lock                   # update uv.lock after editing pyproject.toml
+uv lock --upgrade         # also update the indirect packages
 make clean                # delete local disposable files
 # Profiling and Testing
 make profile              # run python3 profiling over main.py
