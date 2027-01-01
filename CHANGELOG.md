@@ -1,3 +1,13 @@
+# 1.4.0
+
+* The log is rotated at midnight: yesterday's `logs/detector.log` becomes
+  `detector.log.YYYY-MM-DD`. Logs are deleted after `log_keep_days` days
+  (14 if it is not in `config.yaml`, 0 keeps all)
+* A new video is started at midnight
+* New optional setting `videos_keep_days`: deletes the `output-*.avi` files in
+  the videos folder after that many days. Without it, no video is deleted
+* A nightly restart (cron job) is no longer needed for any of this
+
 # 1.3.5
 
 * Python and its packages are now managed by [uv](https://docs.astral.sh/uv/),

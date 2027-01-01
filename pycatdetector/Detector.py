@@ -1,3 +1,4 @@
+import glob
 import os
 import logging
 import threading
@@ -5,8 +6,8 @@ import traceback
 from typing import Optional
 from numpy import ndarray
 from queue import Queue, SimpleQueue
-from time import sleep
-from datetime import datetime
+from time import sleep, time
+from datetime import date, datetime
 from PIL import Image
 from .AbstractNeuralNet import AbstractNeuralNet
 from .Encoder import Encoder
@@ -23,6 +24,8 @@ class Detector(threading.Thread):
         net (AbstractNeuralNet): The neural network object.
         notify_min_score (int): The minimum score for notifications.
         encoder_folder (str): The folder path for encoding videos.
+        videos_keep_days (int): Delete videos older than this many days.
+                                0 never deletes them.
     """
 
     # Seconds to wait before checking again when no frame is queued
@@ -37,6 +40,7 @@ class Detector(threading.Thread):
         net: AbstractNeuralNet,
         notify_min_score: float,
         encoder_folder: str,
+        videos_keep_days: int = 0,
     ):
         threading.Thread.__init__(self)
         self.logger = logging.getLogger(__name__)
@@ -48,7 +52,9 @@ class Detector(threading.Thread):
         self.labels = []
         self.detections = SimpleQueue()
         self.encoder_folder = encoder_folder
+        self.videos_keep_days = videos_keep_days
         self.video_path = ""
+        self.video_date: Optional[date] = None
         self.must_stop = False
 
     def disable_screener(self):
@@ -119,6 +125,38 @@ class Detector(threading.Thread):
 
         self.video_path = os.path.join(self.encoder_folder, video_name)
 
+    def start_video(self) -> Encoder:
+        """
+        Starts the video of the day and deletes the old ones.
+
+        Returns:
+            Encoder: The encoder of the new video. The file is created with
+                     the first image.
+        """
+        self.video_date = date.today()
+        self.set_video_path()
+        self.delete_old_videos()
+        self.logger.info("Encoding video to: " + self.video_path)
+        return Encoder(self.video_path)
+
+    def delete_old_videos(self):
+        """
+        Delete the videos older than videos_keep_days, if it is not 0.
+        """
+        if self.videos_keep_days <= 0:
+            return
+        oldest_allowed = time() - self.videos_keep_days * 24 * 60 * 60
+        # Only files named by set_video_path(), nothing else in the folder
+        for path in glob.glob(
+            os.path.join(glob.escape(self.encoder_folder), "output-*.avi")
+        ):
+            try:
+                if os.path.getmtime(path) < oldest_allowed:
+                    os.remove(path)
+                    self.logger.info("Deleted old video: " + path)
+            except OSError as e:
+                self.logger.warning("Cannot delete old video: " + str(e))
+
     def stop(self):
         """
         Stop the detector thread.
@@ -140,11 +178,14 @@ class Detector(threading.Thread):
         encoder = None
         if len(self.encoder_folder) > 0:
             self.logger.info("Encoder folder: " + self.encoder_folder)
-            self.set_video_path()
-            self.logger.info("Encoding video to: " + self.video_path)
-            encoder = Encoder(self.video_path)
+            encoder = self.start_video()
 
         while not self.must_stop:
+            if encoder and date.today() != self.video_date:
+                self.logger.info("Closing video at: " + self.video_path)
+                encoder.close()
+                encoder = self.start_video()
+
             if self.images.empty():
                 sleep(self.EMPTY_QUEUE_SLEEP_SECONDS)
                 continue

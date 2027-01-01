@@ -3,6 +3,7 @@
 ###
 log_tty: true  # true => stdout, false => log file
 log_dir: "./logs"
+log_keep_days: 14  # A new log starts at midnight; 0 = never delete old ones
 log_level: "info" # debug, info
 rtsp_url: "rtsp://username:password@192.168.1.2:554/stream1"
 headless: false  # Only terminal (no GUI) or with Screener Window (GUI)
@@ -13,6 +14,7 @@ headless: false  # Only terminal (no GUI) or with Screener Window (GUI)
 net_model_name: 'FasterRCNN_MobileNet_V3_Large_320_FPN' # IoT (Small), min_score = 0.9
 notify_min_score: 0.9
 videos_folder: "./videos"
+videos_keep_days: 3  # A new video starts at midnight; 0 = never delete old ones
 
 ###
 # PyCatDetector Notifiers
