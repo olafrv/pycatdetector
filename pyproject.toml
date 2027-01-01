@@ -1,0 +1,45 @@
+[project]
+name = "pycatdetector"
+# The real version is VERSION in METADATA, this one is not used.
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+    # General
+    "PyYAML==6.0.2",
+    "colorlog==6.9.0",
+    "matplotlib==3.10.3",
+    # OpenCV 4.12.0.88 requires numpy<2.3.0
+    "numpy==2.2.6",
+    "opencv-python==4.12.0.88",
+    # CPU only builds, see [tool.uv.sources]
+    "torch==2.13.0",
+    "torchvision==0.28.0",
+    # https://github.com/lovvskillz/python-discord-webhook
+    "discord-webhook==1.4.1",
+]
+
+[dependency-groups]
+dev = [
+    # make profile
+    "snakeviz==2.2.0",
+    # make test
+    "pytest==9.0.3",
+    "coverage==7.9.2",
+    # make github.formatter
+    "black==26.10.1",
+]
+
+[tool.uv]
+# Run from the checkout, never built or installed as a package
+package = false
+
+# For NVIDIA CUDA support, remove this section and run `uv lock`.
+# https://docs.astral.sh/uv/guides/integration/pytorch/
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

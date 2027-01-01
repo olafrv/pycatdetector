@@ -1,3 +1,16 @@
+# 1.3.5
+
+* Python and its packages are now managed by [uv](https://docs.astral.sh/uv/),
+  which must be installed to use the Makefile (not for Docker)
+  * `make test`, `make run` and others failed on systems where `python3` is not
+    version 3.12, such as Ubuntu 26.04; uv installs Python 3.12 by itself
+  * `pyproject.toml` replaces `requirements.txt` and `requirements-dev.txt`
+  * `uv.lock` pins all packages, also the indirect ones; the Docker image is
+    built from it, so it has the same versions as the tests
+  * Removed `make install`, `install.dev`, `install.venv`, `uninstall`,
+    `uninstall.venv` and `package.outdated`; see the README for the uv commands
+  * The environment is now in `.venv`; the old `venv` folder can be deleted
+
 # 1.3.4
 
 * Bug: a failed notification was logged as sent and silenced the channel for 2

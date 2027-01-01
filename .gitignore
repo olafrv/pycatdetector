@@ -3,6 +3,7 @@ __pycache__
 *.pyc
 # virtualenv
 venv
+.venv
 # temporal file
 *.swp
 # videos
@@ -18,7 +19,5 @@ config.yaml
 profile
 main.prof
 # test
-requirements.new
-requirements*.outdated
 .pytest_cache
 .coverage

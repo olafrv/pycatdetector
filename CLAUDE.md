@@ -31,13 +31,15 @@ cache it.
 ## Local Dev Setup
 
 `install.base` is a **read-only prerequisite check**, not an installer — it
-verifies python3/venv/pip/gcc/ffmpeg/jq are present and fails with
-an install command if not, rather than silently running `sudo apt install`.
-`python3-tk` is not checked: only the GUI window (`headless: false`) needs it,
-and the tests run headless (the GUI has no tests yet).
-`test`, `run`, `check-config`, `coverage*`, and `package.outdated` all
-depend on `install.venv`/`install.dev`, so they build the venv automatically
-on first use.
+verifies uv/ffmpeg/jq are present and fails with install instructions if not,
+rather than silently running `sudo apt install`. The tests run headless (the
+GUI has no tests yet).
+
+Python 3.12 and all packages are managed by uv: `pyproject.toml` lists the
+direct dependencies and `uv.lock` pins every package. The targets that need
+Python use `uv run --locked`, which creates or updates `.venv` automatically.
+After editing the dependencies run `uv lock` and commit `uv.lock`; otherwise
+these targets and the Docker build fail. Don't use `pip` or `python3 -m venv`.
 
 `make test` sends no notifications. `make test.notify` sends REAL ones through
 every channel enabled in `config.yaml`.
@@ -51,6 +53,7 @@ every channel enabled in `config.yaml`.
 - `make docker.start` / `make docker.restart` — builds the image from the
   current checkout (`docker.build` tags `:<VERSION>` and `:latest`), then
   recreates the container. Nothing is pulled or pushed.
+- The image installs the packages from `uv.lock` with Ubuntu 24.04's Python 3.12.
 - The container runs as uid/gid 1000 (`user:` in compose and `USER` in the
   Dockerfile) with all capabilities dropped; the mounted `config.yaml`,
   `logs/`, `videos/` and `models/` must be owned by uid 1000.
